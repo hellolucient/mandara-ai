@@ -235,11 +235,15 @@ describe("Tenille Keats fixes, 28 Nov 2026", () => {
     assert.equal(mapTreatmentSection("Smooth Down 15 mnt", { itemCode: "B09" }), "Enhancements");
   });
 
-  it("maps Flight Recovery and every Jet Lag Recovery spelling to one Jet Lag Recovery package", () => {
-    for (const name of ["Flight Recovery", "flight recovery", "Jet Lag Recovery", "Jet Lag Recovery, duration 90mins."]) {
+  it("keeps Flight Recovery under its own name, separate from Jet Lag Recovery", () => {
+    for (const name of ["Flight Recovery", "flight recovery"]) {
+      assert.equal(canonicalTreatmentName(name), "Flight Recovery", name);
+    }
+    assert.equal(canonicalTreatmentName("Flight Recovery", "HYRICE03"), "Flight Recovery");
+    assert.equal(canonicalTreatmentName("Whatever", "HYRICE03"), "Whatever");
+    for (const name of ["Jet Lag Recovery", "Jet Lag Recovery, duration 90mins.", "Jet Lag"]) {
       assert.equal(canonicalTreatmentName(name), "Jet Lag Recovery", name);
     }
-    assert.equal(canonicalTreatmentName("Whatever", "HYRICE03"), "Jet Lag Recovery");
     assert.equal(canonicalTreatmentName("Balinese Massage 60", "B116"), "Balinese Massage 60");
     assert.equal(mapTreatmentSection("Flight Recovery", { itemCode: "HYRICE03" }), "Packages");
     assert.equal(mapTreatmentSection("Jet Lag Recovery"), "Packages");

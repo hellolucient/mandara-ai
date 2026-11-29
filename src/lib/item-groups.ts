@@ -170,9 +170,11 @@ const TREATMENT_OVERRIDES: Record<string, TreatmentSection> = {
   "smooth down 15 mnt": "Enhancements",
   "smooth down 15 min": "Enhancements",
   "smooth down": "Enhancements",
-  // Jet Lag Recovery (Normatec). Some spas book it as "Flight Recovery" (Steiners HYRICE03); same treatment.
-  "jet lag recovery": "Packages",
+  // Flight Recovery (Steiners HYRICE03, Hyperice). Its own treatment, not Jet Lag Recovery.
+  // Tenille Keats, 29 Nov 2026: keep the booked name; do not rename it to Jet Lag Recovery.
   "flight recovery": "Packages",
+  // Jet Lag Recovery is a separate 90-minute promotion (code JLR), also filed as a package if it appears as a treatment.
+  "jet lag recovery": "Packages",
   "jet lag": "Packages",
   // Other Normatec (Hyperice) recovery treatments.
   "normatec recovery boots": "More of Mandara",
@@ -180,25 +182,28 @@ const TREATMENT_OVERRIDES: Record<string, TreatmentSection> = {
 };
 
 /**
- * Steiners SKUs that decide the menu section first. Jet Lag Recovery is booked under different names at
- * different spas ("Flight Recovery" at Kunaavashi and Vadoo, HYRICE03), so the name is made the same everywhere.
+ * Steiners SKUs that decide the menu section first.
  */
 const TREATMENT_CODE_SECTIONS: Record<string, TreatmentSection> = {
   P44: "Packages", // Sultry Citrus Body Buff
   B09: "Enhancements", // Smooth Down 15 mnt (45 -> 60 minute upgrade)
-  HYRICE03: "Packages", // Jet Lag Recovery / Flight Recovery (Normatec)
+  HYRICE03: "Packages", // Flight Recovery (Hyperice). Not Jet Lag Recovery.
   HYRICE01: "More of Mandara", // Normatec Recovery Boots
   HYRICE02: "More of Mandara", // Quick Fix Muscle Release
 };
 
 export const JET_LAG_RECOVERY_NAME = "Jet Lag Recovery";
+export const FLIGHT_RECOVERY_NAME = "Flight Recovery";
 
-/** One name for treatments that spas record differently. Everything else keeps the name as booked. */
-export function canonicalTreatmentName(itemName: string, itemCode?: string | null): string {
-  const code = normalizeItemCode(itemCode ?? "");
-  if (code === "HYRICE03" || /^(flight|jet\s*lag)\s+recovery\b/i.test(itemName.trim()) || /^jet\s*lag$/i.test(itemName.trim())) {
-    return JET_LAG_RECOVERY_NAME;
-  }
+/**
+ * Tidy known treatment-name spellings. Flight Recovery stays Flight Recovery
+ * (Tenille Keats, 29 Nov 2026); it is not renamed to Jet Lag Recovery, including
+ * when the SKU is HYRICE03. Jet Lag Recovery spellings stay under that name.
+ */
+export function canonicalTreatmentName(itemName: string, _itemCode?: string | null): string {
+  const name = itemName.trim();
+  if (/^flight\s+recovery\b/i.test(name)) return FLIGHT_RECOVERY_NAME;
+  if (/^jet\s*lag(\s+recovery)?\b/i.test(name)) return JET_LAG_RECOVERY_NAME;
   return itemName;
 }
 

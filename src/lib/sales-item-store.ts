@@ -122,7 +122,7 @@ export function aggregateItemLines(
   const bucket = (category: ItemCategory) => {
     const map = new Map<string, AggregatedItemLine>();
     for (const line of lines.filter((l) => l.category === category)) {
-      // Same treatment, booked under different names at different spas (Flight Recovery = Jet Lag Recovery).
+      // Tidy known treatment-name spellings; Flight Recovery stays Flight Recovery, separate from Jet Lag Recovery.
       const key = category === "treatment" ? canonicalTreatmentName(line.itemName, line.itemCode) : line.itemName;
       const existing = map.get(key);
       if (existing) {
