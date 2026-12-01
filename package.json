@@ -17,6 +17,7 @@
     "schema": "node scripts/gen-schema-source.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:import": "node scripts/import-export.mjs",
+    "validate:post-import": "tsx scripts/post-import-validate.ts",
     "user:create": "tsx scripts/create-user.ts",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

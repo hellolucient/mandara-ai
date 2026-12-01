@@ -11,7 +11,7 @@ import { RevenueMixCategoryBar } from "@/components/revenue-mix/revenue-mix-bars
 
 type Props = {
   snapshot: RevenueMixHomeSnapshot;
-  /** Month-to-date lines (Statistic range + later DSR days). */
+  /** Month-to-date item lines (daily DSR; Statistic range only while daily coverage is incomplete). */
   linesJson: string;
   /** Latest DSR day item lines. */
   dayLinesJson: string;
