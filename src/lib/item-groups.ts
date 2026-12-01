@@ -188,6 +188,7 @@ const TREATMENT_CODE_SECTIONS: Record<string, TreatmentSection> = {
   P44: "Packages", // Sultry Citrus Body Buff
   B09: "Enhancements", // Smooth Down 15 mnt (45 -> 60 minute upgrade)
   HYRICE03: "Packages", // Flight Recovery (Hyperice). Not Jet Lag Recovery.
+  JLAG90: "Packages", // Jet Lag Recovery (Steiners Statistic Treatment line)
   HYRICE01: "More of Mandara", // Normatec Recovery Boots
   HYRICE02: "More of Mandara", // Quick Fix Muscle Release
 };
@@ -312,11 +313,13 @@ export function mapTreatmentSectionByCode(itemCode: string | null | undefined): 
 export function mapTreatmentSection(itemName: string, context?: TreatmentContext): TreatmentSection {
   const fromCode = mapTreatmentSectionByCode(context?.itemCode);
   if (fromCode) return fromCode;
-  const key = normalizeItemName(itemName);
+  // Revenue mix groups on the normalized treatment name (e.g. "Jet Lag Recovery, duration 90mins." → Packages).
+  const canonical = canonicalTreatmentName(itemName, context?.itemCode);
+  const key = normalizeItemName(canonical);
   const override = TREATMENT_OVERRIDES[key];
   if (override) return override;
   for (const rule of TREATMENT_KEYWORD_RULES) {
-    if (rule.pattern.test(itemName)) return rule.group;
+    if (rule.pattern.test(canonical)) return rule.group;
   }
   return UNMAPPED_LABEL;
 }
