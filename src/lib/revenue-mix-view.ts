@@ -53,10 +53,10 @@ export function buildRevenueMixPeriod(lines: StoredItemLine[]): RevenueMixPeriod
 /**
  * Month-to-date (or any range) item lines without gaps or double counting.
  *
- * Daily DSR item lines only exist from the day item imports started, so a range built from them alone
- * covers a few days while the KPI cards cover the whole month. Steiners Statistic range exports
- * (`sales_period_items`) cover `from`..X; we take, per category, the longest range that starts on `from`
- * and ends on or before `to`, then add daily lines only for days after X.
+ * Before daily item imports cover every stored DSR day in the window, Steiners Statistic range exports
+ * (`sales_period_items`) fill the gap: per category, the longest range that starts on `from` and ends on
+ * or before `to`, plus daily lines only for days after that. Once every DSR day in the window has item
+ * lines, callers use those daily lines alone so month-to-date mix matches the KPI cards.
  */
 export function composeRangeItemLines(
   periodLines: StoredItemLine[],
