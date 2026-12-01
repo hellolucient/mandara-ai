@@ -246,7 +246,27 @@ describe("Tenille Keats fixes, 28 Nov 2026", () => {
     }
     assert.equal(canonicalTreatmentName("Balinese Massage 60", "B116"), "Balinese Massage 60");
     assert.equal(mapTreatmentSection("Flight Recovery", { itemCode: "HYRICE03" }), "Packages");
-    assert.equal(mapTreatmentSection("Jet Lag Recovery"), "Packages");
+    assert.equal(mapTreatmentSection("Flight Recovery"), "Packages");
+    for (const name of [
+      "Jet Lag Recovery",
+      "Jet Lag Recovery, duration 90mins.",
+      "Jet Lag Recovery, duration 60mins.",
+      "jet lag recovery, duration 90mins.",
+      "Jet Lag",
+    ]) {
+      assert.equal(mapTreatmentSection(name), "Packages", name);
+    }
+    assert.equal(mapTreatmentSection("Jet Lag Recovery, duration 90mins.", { itemCode: "JLAG90" }), "Packages");
+    const jetLagRollup = aggregateMixTotals([
+      {
+        category: "treatment",
+        itemName: "Jet Lag Recovery, duration 90mins.",
+        itemCode: "JLAG90",
+        netSales: 2265.74,
+      },
+    ]);
+    assert.equal(jetLagRollup.treatments.Packages, 2265.74);
+    assert.deepEqual(jetLagRollup.unmappedTreatmentNames, []);
   });
 
   it("files the other Normatec treatments away from Unmapped", () => {
