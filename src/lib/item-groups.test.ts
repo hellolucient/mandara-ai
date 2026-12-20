@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   aggregateMixTotals,
+  buildMixSlices,
   canonicalTreatmentName,
   mapRetailBrand,
   mapRetailBrandByCode,
   mapTreatmentSection,
+  TREATMENT_SECTION_COLORS,
+  TREATMENT_SECTION_ORDER,
   UNMAPPED_LABEL,
 } from "@/lib/item-groups";
 
@@ -41,6 +44,7 @@ const KNOWN_TREATMENTS = [
   "Traditional Body Treatment 45 min",
   "Warm Stone Massage 60",
   "Yin and Yang",
+  "Gift Certificate",
 ] as const;
 
 /** Names that still map via explicit overrides or clear family keywords (no SKU). */
@@ -92,6 +96,7 @@ describe("item-groups treatment mapping", () => {
     assert.equal(mapTreatmentSection("Balinese Massage 60"), "Body of Mandara");
     assert.equal(mapTreatmentSection("Express Massage"), "Enhancements");
     assert.equal(mapTreatmentSection("SHIROBHYANGAM"), "More of Mandara");
+    assert.equal(mapTreatmentSection("Gift Certificate"), "Gift Certificate");
   });
 
   it("maps every known treatment name away from Unmapped", () => {
@@ -291,5 +296,59 @@ describe("Tenille Keats fixes, 28 Nov 2026", () => {
     for (const name of ["Mother and Daugther Moment", "Mother and Daughter Moment", "Litter Star Journey", "Little Star Journey", "Soothing Coconut Scrub and Conditioner", "Soothing Coconut Scrub & Conditioner", "Bubble Bath"]) {
       assert.equal(mapTreatmentSection(name), "Little Wellness Rituals", name);
     }
+  });
+});
+
+describe("Gift Certificate treatment heading (Tenille)", () => {
+  it("lists Gift Certificate as its own section before Unmapped", () => {
+    assert.ok(TREATMENT_SECTION_ORDER.includes("Gift Certificate"));
+    assert.equal(TREATMENT_SECTION_ORDER.at(-1), UNMAPPED_LABEL);
+    assert.equal(TREATMENT_SECTION_ORDER.at(-2), "Gift Certificate");
+    assert.equal(TREATMENT_SECTION_COLORS["Gift Certificate"].label, "Gift Certificate");
+    assert.notEqual(TREATMENT_SECTION_COLORS["Gift Certificate"].color, TREATMENT_SECTION_COLORS.Unmapped.color);
+  });
+
+  it("maps Gift Certificate name variants onto the Gift Certificate heading", () => {
+    for (const name of [
+      "Gift Certificate",
+      "Gift Certificates",
+      "GIFT CERTIFICATE",
+      "gift certificate",
+      "  Gift  Certificate  ",
+      "Gift-Certificate",
+      "Spa Gift Certificate",
+    ]) {
+      assert.equal(mapTreatmentSection(name), "Gift Certificate", name);
+      assert.equal(canonicalTreatmentName(name), "Gift Certificate", name);
+    }
+  });
+
+  it("leaves Padbhyangam unmapped", () => {
+    assert.equal(mapTreatmentSection("Padbhyangam"), UNMAPPED_LABEL);
+    assert.equal(canonicalTreatmentName("Padbhyangam"), "Padbhyangam");
+  });
+
+  it("rolls Gift Certificate into its own mix slice and keeps Padbhyangam unmapped", () => {
+    const result = aggregateMixTotals([
+      { category: "treatment", itemName: "Gift Certificate", netSales: 300 },
+      { category: "treatment", itemName: "GIFT CERTIFICATES", netSales: 112 },
+      { category: "treatment", itemName: "Padbhyangam", netSales: 50 },
+      { category: "treatment", itemName: "Balinese Massage 60", netSales: 100 },
+    ]);
+    assert.equal(result.treatments["Gift Certificate"], 412);
+    assert.equal(result.treatments.Unmapped, 50);
+    assert.equal(result.treatments["Body of Mandara"], 100);
+    assert.deepEqual(result.unmappedTreatmentNames, ["Padbhyangam"]);
+
+    const slices = buildMixSlices("treatment", result.treatments);
+    const gift = slices.find((slice) => slice.id === "Gift Certificate");
+    const unmapped = slices.find((slice) => slice.id === "Unmapped");
+    assert.equal(gift?.netSales, 412);
+    assert.equal(unmapped?.netSales, 50);
+    assert.equal(
+      slices.reduce((sum, slice) => sum + slice.netSales, 0),
+      562,
+    );
+    assert.equal(gift?.sharePct, Math.round((412 / 562) * 1000) / 10);
   });
 });

@@ -31,6 +31,7 @@ export type TreatmentSection =
   | "More of Mandara"
   | "Wellness Programs"
   | "Little Wellness Rituals"
+  | "Gift Certificate"
   | typeof UNMAPPED_LABEL;
 
 export type RevenueMixGroup = RetailBrand | TreatmentSection;
@@ -61,6 +62,7 @@ export const TREATMENT_SECTION_ORDER: readonly TreatmentSection[] = [
   "More of Mandara",
   "Wellness Programs",
   "Little Wellness Rituals",
+  "Gift Certificate",
   UNMAPPED_LABEL,
 ];
 
@@ -84,6 +86,7 @@ export const TREATMENT_SECTION_COLORS: Record<TreatmentSection, GroupColorDef> =
   "More of Mandara": { label: "More of Mandara", color: "#00838F" },
   "Wellness Programs": { label: "Wellness Programs", color: "#AD1457" },
   "Little Wellness Rituals": { label: "Little Wellness Rituals", color: "#6D4C41" },
+  "Gift Certificate": { label: "Gift Certificate", color: "#3949AB" },
   Unmapped: { label: UNMAPPED_LABEL, color: "#BDBDBD" },
 };
 
@@ -179,6 +182,9 @@ const TREATMENT_OVERRIDES: Record<string, TreatmentSection> = {
   // Other Normatec (Hyperice) recovery treatments.
   "normatec recovery boots": "More of Mandara",
   "quick fix muscle release": "More of Mandara",
+  // Tenille: Gift Certificate gets its own Treatment heading instead of Unmapped.
+  "gift certificate": "Gift Certificate",
+  "gift certificates": "Gift Certificate",
 };
 
 /**
@@ -195,16 +201,29 @@ const TREATMENT_CODE_SECTIONS: Record<string, TreatmentSection> = {
 
 export const JET_LAG_RECOVERY_NAME = "Jet Lag Recovery";
 export const FLIGHT_RECOVERY_NAME = "Flight Recovery";
+export const GIFT_CERTIFICATE_NAME = "Gift Certificate";
+
+/** Fold case, hyphens, and repeated whitespace so DSR spellings still match. */
+function foldTreatmentName(name: string): string {
+  return name.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
+}
+
+/** Gift Certificate treatment lines, including plural and spacing variants from the DSR. */
+export function isGiftCertificateTreatment(itemName: string): boolean {
+  return /^(?:spa\s+)?gift\s+certificates?$/.test(foldTreatmentName(itemName));
+}
 
 /**
  * Tidy known treatment-name spellings. Flight Recovery stays Flight Recovery
  * (Tenille Keats, 29 Nov 2026); it is not renamed to Jet Lag Recovery, including
  * when the SKU is HYRICE03. Jet Lag Recovery spellings stay under that name.
+ * Gift Certificate variants share one drill-down name.
  */
 export function canonicalTreatmentName(itemName: string, _itemCode?: string | null): string {
   const name = itemName.trim();
   if (/^flight\s+recovery\b/i.test(name)) return FLIGHT_RECOVERY_NAME;
   if (/^jet\s*lag(\s+recovery)?\b/i.test(name)) return JET_LAG_RECOVERY_NAME;
+  if (isGiftCertificateTreatment(name)) return GIFT_CERTIFICATE_NAME;
   return itemName;
 }
 
@@ -216,6 +235,7 @@ const RETAIL_OVERRIDES: Record<string, RetailBrand> = {
 };
 
 const TREATMENT_KEYWORD_RULES: KeywordRule<TreatmentSection>[] = [
+  { pattern: /\bgift\s*certificates?\b/i, group: "Gift Certificate" },
   { pattern: /\belemis\b/i, group: "Elemis" },
   { pattern: /\b(package|honeymoon|harmony|yin\s*(and|&)\s*yang|spa\s*discovery|indulgence|retreat|ritual|journey|bliss)\b/i, group: "Packages" },
   { pattern: /\b(facial|pure\s*nature)\b/i, group: "Face of Mandara" },
@@ -315,6 +335,7 @@ export function mapTreatmentSection(itemName: string, context?: TreatmentContext
   if (fromCode) return fromCode;
   // Revenue mix groups on the normalized treatment name (e.g. "Jet Lag Recovery, duration 90mins." → Packages).
   const canonical = canonicalTreatmentName(itemName, context?.itemCode);
+  if (isGiftCertificateTreatment(canonical) || isGiftCertificateTreatment(itemName)) return "Gift Certificate";
   const key = normalizeItemName(canonical);
   const override = TREATMENT_OVERRIDES[key];
   if (override) return override;
