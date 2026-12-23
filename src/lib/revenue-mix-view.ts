@@ -32,6 +32,8 @@ export function buildRevenueMixPeriod(lines: StoredItemLine[]): RevenueMixPeriod
       netSales: l.netSales,
       itemCode: l.itemCode,
       supplier: l.supplier,
+      locationId: l.locationId,
+      locationName: l.locationName,
     })),
   );
   const treatmentSlices = buildMixSlices("treatment", treatments);

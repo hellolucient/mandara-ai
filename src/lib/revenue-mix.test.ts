@@ -65,6 +65,48 @@ test("buildRevenueMixPeriod files Gift Certificate as its own treatment heading"
   assert.ok(period.treatmentSlices.some((s) => s.id === "Unmapped" && s.netSales === 40));
   assert.deepEqual(period.unmappedTreatmentNames, ["Padbhyangam"]);
 });
+test("buildRevenueMixPeriod files Meedhupparu Ayurveda as its own treatment heading", () => {
+  const lines: StoredItemLine[] = [
+    {
+      id: "1",
+      businessDate: "2026-12-22",
+      locationId: "meedhupparu",
+      locationName: "Meedhupparu",
+      category: "treatment",
+      itemName: "Padbhyangam",
+      quantity: 1,
+      netSales: 140,
+      currency: "USD",
+    },
+    {
+      id: "2",
+      businessDate: "2026-12-22",
+      locationId: "meedhupparu",
+      locationName: "Meedhupparu",
+      category: "treatment",
+      itemName: "Abhyanga 60 min",
+      quantity: 1,
+      netSales: 155,
+      currency: "USD",
+    },
+    {
+      id: "3",
+      businessDate: "2026-12-22",
+      locationId: "vadoo",
+      locationName: "Vadoo",
+      category: "treatment",
+      itemName: "Yoga",
+      quantity: 1,
+      netSales: 65,
+      currency: "USD",
+    },
+  ];
+  const period = buildRevenueMixPeriod(lines);
+  assert.equal(period.treatmentTotal, 360);
+  assert.ok(period.treatmentSlices.some((s) => s.id === "Ayurveda" && s.netSales === 295));
+  assert.ok(period.treatmentSlices.some((s) => s.id === "More of Mandara" && s.netSales === 65));
+  assert.deepEqual(period.unmappedTreatmentNames, []);
+});
 test("composeRangeItemLines uses the Statistic range then later DSR days only", async () => {
   const { composeRangeItemLines } = await import("@/lib/revenue-mix-view");
   const mk = (businessDate: string, category: "treatment" | "retail", netSales: number, periodFrom?: string): StoredItemLine => ({
