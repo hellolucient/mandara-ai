@@ -28,6 +28,7 @@ export type TreatmentSection =
   | "Face of Mandara"
   | "Body of Mandara"
   | "Enhancements"
+  | "Ayurveda"
   | "More of Mandara"
   | "Wellness Programs"
   | "Little Wellness Rituals"
@@ -59,6 +60,7 @@ export const TREATMENT_SECTION_ORDER: readonly TreatmentSection[] = [
   "Face of Mandara",
   "Body of Mandara",
   "Enhancements",
+  "Ayurveda",
   "More of Mandara",
   "Wellness Programs",
   "Little Wellness Rituals",
@@ -83,6 +85,7 @@ export const TREATMENT_SECTION_COLORS: Record<TreatmentSection, GroupColorDef> =
   "Face of Mandara": { label: "Face of Mandara", color: "#1565C0" },
   "Body of Mandara": { label: "Body of Mandara", color: "#7B1FA2" },
   Enhancements: { label: "Enhancements", color: "#F9A825" },
+  Ayurveda: { label: "Ayurveda", color: "#00695C" },
   "More of Mandara": { label: "More of Mandara", color: "#00838F" },
   "Wellness Programs": { label: "Wellness Programs", color: "#AD1457" },
   "Little Wellness Rituals": { label: "Little Wellness Rituals", color: "#6D4C41" },
@@ -99,6 +102,8 @@ export type RetailBrandContext = {
 
 export type TreatmentContext = {
   itemCode?: string | null;
+  locationId?: string | null;
+  locationName?: string | null;
 };
 
 /** Case-insensitive explicit overrides (normalized key = trim + lower). */
@@ -202,6 +207,27 @@ const TREATMENT_CODE_SECTIONS: Record<string, TreatmentSection> = {
 export const JET_LAG_RECOVERY_NAME = "Jet Lag Recovery";
 export const FLIGHT_RECOVERY_NAME = "Flight Recovery";
 export const GIFT_CERTIFICATE_NAME = "Gift Certificate";
+export const AYURVEDA_SECTION = "Ayurveda" as const;
+
+/**
+ * Meedhupparu is the only spa that offers Ayurveda (Tenille Keats).
+ * Match stored short names, Statistic headers, and known aliases.
+ */
+const MEEDHUPPARU_LOCATION = /\b(?:meedhupparu|meedhuparu|meedupparu|meedhu)\b/i;
+
+/** Menu names from Meedhupparu pages 10–11, plus the DSR spelling Padbhyangam. */
+const AYURVEDA_TREATMENT_NAMES = new Set([
+  "ayurvedic serenity journey",
+  "ayurvedic head and sole revival",
+  "abhyanga",
+  "shirodhara",
+  "padabhyangam",
+  "padbhyangam",
+  "padabyangam",
+  "shirobhyangam",
+  "yoga",
+  "meditation",
+]);
 
 /** Fold case, hyphens, and repeated whitespace so DSR spellings still match. */
 function foldTreatmentName(name: string): string {
@@ -211,6 +237,37 @@ function foldTreatmentName(name: string): string {
 /** Gift Certificate treatment lines, including plural and spacing variants from the DSR. */
 export function isGiftCertificateTreatment(itemName: string): boolean {
   return /^(?:spa\s+)?gift\s+certificates?$/.test(foldTreatmentName(itemName));
+}
+
+export function isMeedhupparuLocation(
+  locationId?: string | null,
+  locationName?: string | null,
+): boolean {
+  return MEEDHUPPARU_LOCATION.test(`${locationId ?? ""} ${locationName ?? ""}`);
+}
+
+/** Drop DSR duration tails so "Abhyanga 60 min" and "Yoga, duration 30mins." still match. */
+function stripTreatmentDuration(folded: string): string {
+  let name = folded.replace(/[.,;:]+$/g, "").trim();
+  name = name.replace(/,?\s*duration\s+\d+\s*(?:mins?|minutes?)?\.?$/i, "").trim();
+  name = name.replace(/\s+\d+\s*hrs?(?:\s*\/\s*\d+\s*mins?)?(?:\s+\d+\s*mins?)?$/i, "").trim();
+  name = name.replace(/\s+\d+\s*(?:mins?|minutes?|mnts?)$/i, "").trim();
+  name = name.replace(/\s+\d+$/i, "").trim();
+  return name.replace(/[.,;:]+$/g, "").trim();
+}
+
+function ayurvedaMatchKey(itemName: string): string {
+  return stripTreatmentDuration(foldTreatmentName(itemName).replace(/&/g, " and ").replace(/\s+/g, " "));
+}
+
+/**
+ * Meedhupparu Ayurveda packages and single treatments, including duration suffixes
+ * and the DSR spelling Padbhyangam. Other spas keep their existing headings.
+ */
+export function isAyurvedaTreatment(itemName: string): boolean {
+  const key = ayurvedaMatchKey(itemName);
+  if (AYURVEDA_TREATMENT_NAMES.has(key)) return true;
+  return /\bayurved/.test(key);
 }
 
 /**
@@ -331,6 +388,13 @@ export function mapTreatmentSectionByCode(itemCode: string | null | undefined): 
 }
 
 export function mapTreatmentSection(itemName: string, context?: TreatmentContext): TreatmentSection {
+  // Ayurveda is Meedhupparu-only, so location decides before SKU, overrides, and keywords.
+  if (
+    isMeedhupparuLocation(context?.locationId, context?.locationName) &&
+    (isAyurvedaTreatment(itemName) || isAyurvedaTreatment(canonicalTreatmentName(itemName, context?.itemCode)))
+  ) {
+    return AYURVEDA_SECTION;
+  }
   const fromCode = mapTreatmentSectionByCode(context?.itemCode);
   if (fromCode) return fromCode;
   // Revenue mix groups on the normalized treatment name (e.g. "Jet Lag Recovery, duration 90mins." → Packages).
@@ -365,7 +429,7 @@ export function mapRetailBrand(itemName: string, context?: RetailBrandContext): 
 export function mapItemToGroup(
   category: ItemCategory,
   itemName: string,
-  context?: RetailBrandContext,
+  context?: RetailBrandContext & TreatmentContext,
 ): RevenueMixGroup {
   return category === "retail" ? mapRetailBrand(itemName, context) : mapTreatmentSection(itemName, context);
 }
@@ -406,6 +470,8 @@ export type ItemLineInput = {
   netSales: number;
   itemCode?: string | null;
   supplier?: string | null;
+  locationId?: string | null;
+  locationName?: string | null;
 };
 
 export function aggregateMixTotals(lines: ItemLineInput[]): {
@@ -421,7 +487,11 @@ export function aggregateMixTotals(lines: ItemLineInput[]): {
 
   for (const line of lines) {
     if (line.category === "treatment") {
-      const section = mapTreatmentSection(line.itemName, { itemCode: line.itemCode });
+      const section = mapTreatmentSection(line.itemName, {
+        itemCode: line.itemCode,
+        locationId: line.locationId,
+        locationName: line.locationName,
+      });
       treatments[section] = (treatments[section] ?? 0) + line.netSales;
       if (section === UNMAPPED_LABEL) unmappedTreatments.add(line.itemName);
     } else {

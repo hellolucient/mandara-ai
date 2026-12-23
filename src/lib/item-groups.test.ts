@@ -352,3 +352,118 @@ describe("Gift Certificate treatment heading (Tenille)", () => {
     assert.equal(gift?.sharePct, Math.round((412 / 562) * 1000) / 10);
   });
 });
+
+describe("Ayurveda treatment heading (Tenille, Meedhupparu only)", () => {
+  const meedhu = { locationId: "meedhupparu", locationName: "Meedhupparu" };
+  const vadoo = { locationId: "vadoo", locationName: "Vadoo" };
+
+  it("lists Ayurveda as its own section after Enhancements", () => {
+    assert.ok(TREATMENT_SECTION_ORDER.includes("Ayurveda"));
+    assert.equal(TREATMENT_SECTION_ORDER[TREATMENT_SECTION_ORDER.indexOf("Enhancements") + 1], "Ayurveda");
+    assert.equal(TREATMENT_SECTION_ORDER.at(-1), UNMAPPED_LABEL);
+    assert.equal(TREATMENT_SECTION_COLORS.Ayurveda.label, "Ayurveda");
+    assert.notEqual(TREATMENT_SECTION_COLORS.Ayurveda.color, TREATMENT_SECTION_COLORS.Unmapped.color);
+    assert.notEqual(TREATMENT_SECTION_COLORS.Ayurveda.color, TREATMENT_SECTION_COLORS["More of Mandara"].color);
+  });
+
+  it("maps Meedhupparu Ayurveda packages and single treatments, including duration spellings", () => {
+    for (const name of [
+      "Ayurvedic Serenity Journey",
+      "Ayurvedic Serenity Journey 90 mins",
+      "Ayurvedic Head & Sole Revival",
+      "Ayurvedic Head and Sole Revival",
+      "Ayurvedic Head & Sole Revival, duration 90mins.",
+      "Abhyanga",
+      "Abhyanga 60 min",
+      "Abhyanga 90 mins",
+      "ABHYANGA 60MINS",
+      "Shirodhara",
+      "Shirodhara 60",
+      "Shirodhara, duration 60mins.",
+      "Padabhyangam",
+      "Padabhyangam 60 mins",
+      "Padbhyangam",
+      "Padbhyangam 60 min",
+      "Padabyangam",
+      "Shirobhyangam",
+      "SHIROBHYANGAM",
+      "Shirobhyangam 30 mins",
+      "Yoga",
+      "Yoga 30 mins",
+      "Meditation",
+      "Meditation, duration 30mins.",
+    ]) {
+      assert.equal(mapTreatmentSection(name, meedhu), "Ayurveda", name);
+    }
+    assert.equal(
+      mapTreatmentSection("Padbhyangam", { locationName: "Mandara Spa Meedhupparu" }),
+      "Ayurveda",
+    );
+  });
+
+  it("does not classify the same names as Ayurveda at other spas", () => {
+    assert.equal(mapTreatmentSection("Yoga", vadoo), "More of Mandara");
+    assert.equal(mapTreatmentSection("Meditation", vadoo), "More of Mandara");
+    assert.equal(mapTreatmentSection("Abhyanga 60 min", vadoo), "Body of Mandara");
+    assert.equal(mapTreatmentSection("SHIROBHYANGAM", vadoo), "More of Mandara");
+    assert.equal(mapTreatmentSection("Shirodhara", vadoo), "More of Mandara");
+    assert.equal(mapTreatmentSection("Padabhyangam", vadoo), "More of Mandara");
+    assert.equal(mapTreatmentSection("Padbhyangam", vadoo), UNMAPPED_LABEL);
+    assert.equal(mapTreatmentSection("Ayurvedic Serenity Journey", vadoo), "Packages");
+    assert.equal(mapTreatmentSection("Yoga"), "More of Mandara");
+    assert.equal(mapTreatmentSection("Padbhyangam"), UNMAPPED_LABEL);
+    assert.equal(mapTreatmentSection("Balinese Massage 60", meedhu), "Body of Mandara");
+  });
+
+  it("rolls Meedhupparu Ayurveda into its own mix slice and leaves other spas unchanged", () => {
+    const result = aggregateMixTotals([
+      {
+        category: "treatment",
+        itemName: "Padbhyangam",
+        netSales: 140,
+        locationId: "meedhupparu",
+        locationName: "Meedhupparu",
+      },
+      {
+        category: "treatment",
+        itemName: "Padabhyangam 60 mins",
+        netSales: 155,
+        locationId: "meedhupparu",
+        locationName: "Meedhupparu",
+      },
+      {
+        category: "treatment",
+        itemName: "Yoga",
+        netSales: 65,
+        locationId: "meedhupparu",
+        locationName: "Meedhupparu",
+      },
+      {
+        category: "treatment",
+        itemName: "Yoga",
+        netSales: 65,
+        locationId: "vadoo",
+        locationName: "Vadoo",
+      },
+      {
+        category: "treatment",
+        itemName: "Padbhyangam",
+        netSales: 40,
+        locationId: "vadoo",
+        locationName: "Vadoo",
+      },
+    ]);
+    assert.equal(result.treatments.Ayurveda, 360);
+    assert.equal(result.treatments["More of Mandara"], 65);
+    assert.equal(result.treatments.Unmapped, 40);
+    assert.deepEqual(result.unmappedTreatmentNames, ["Padbhyangam"]);
+
+    const slices = buildMixSlices("treatment", result.treatments);
+    const ayurveda = slices.find((slice) => slice.id === "Ayurveda");
+    assert.equal(ayurveda?.netSales, 360);
+    assert.equal(
+      slices.reduce((sum, slice) => sum + slice.netSales, 0),
+      465,
+    );
+  });
+});
